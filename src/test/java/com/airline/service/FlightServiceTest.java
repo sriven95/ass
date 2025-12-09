@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -428,6 +429,99 @@ class FlightServiceTest {
         flightService.addFlight(null);
 
         assertEquals(initialCount, flightService.getAllFlights().size());
+    }
+
+    @Test
+    @DisplayName("Should create FlightService with provided lists")
+    void testConstructorWithLists() {
+        LocalDateTime time = LocalDateTime.now();
+        List<Flight> flights = new ArrayList<>();
+        flights.add(new Flight("TEST001", "Test", time, 10));
+        
+        List<Reservation> reservations = new ArrayList<>();
+        Flight flight = flights.get(0);
+        reservations.add(new Reservation("Customer", flight, 2));
+
+        FlightService service = new FlightService(flights, reservations);
+
+        assertEquals(1, service.getAllFlights().size());
+        assertEquals(1, service.getAllReservations().size());
+    }
+
+    @Test
+    @DisplayName("Should handle null lists in constructor")
+    void testConstructorWithNullLists() {
+        FlightService service = new FlightService(null, null);
+
+        assertNotNull(service.getAllFlights());
+        assertNotNull(service.getAllReservations());
+        assertTrue(service.getAllFlights().isEmpty());
+        assertTrue(service.getAllReservations().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should handle booking with flight not in service list")
+    void testBookFlight_FlightNotInServiceList() {
+        LocalDateTime time = LocalDateTime.now();
+        Flight externalFlight = new Flight("EXT001", "External", time, 20);
+        
+        // Flight is not added to service, but we try to book it
+        Reservation reservation = flightService.bookFlight("Customer", externalFlight, 5);
+
+        assertNotNull(reservation);
+        assertEquals(15, externalFlight.getAvailableSeats());
+        assertEquals(1, flightService.getAllReservations().size());
+    }
+
+    @Test
+    @DisplayName("Should handle booking with flight already in service list")
+    void testBookFlight_FlightInServiceList() {
+        LocalDateTime time = LocalDateTime.now();
+        Flight flight = new Flight("IN001", "Internal", time, 30);
+        flightService.addFlight(flight);
+
+        Reservation reservation = flightService.bookFlight("Customer", flight, 5);
+
+        assertNotNull(reservation);
+        assertEquals(25, flight.getAvailableSeats());
+        // Verify the same flight object was used
+        assertEquals(flight, reservation.getFlight());
+    }
+
+    @Test
+    @DisplayName("Should not add duplicate flight")
+    void testAddFlight_DuplicateCheck() {
+        LocalDateTime time = LocalDateTime.now();
+        Flight flight = new Flight("DUP001", "Duplicate", time, 20);
+        
+        flightService.addFlight(flight);
+        int countAfterFirst = flightService.getAllFlights().size();
+        
+        // Try to add the same flight again
+        flightService.addFlight(flight);
+
+        assertEquals(countAfterFirst, flightService.getAllFlights().size());
+    }
+
+    @Test
+    @DisplayName("Should get all reservations")
+    void testGetAllReservations() {
+        Flight flight = flightService.getAllFlights().get(0);
+        
+        flightService.bookFlight("Customer1", flight, 2);
+        flightService.bookFlight("Customer2", flight, 3);
+
+        List<Reservation> allReservations = flightService.getAllReservations();
+        assertEquals(2, allReservations.size());
+    }
+
+    @Test
+    @DisplayName("Should handle getReservationsByCustomer with empty string")
+    void testGetReservationsByCustomer_EmptyString() {
+        List<Reservation> results = flightService.getReservationsByCustomer("   ");
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
     }
 }
 

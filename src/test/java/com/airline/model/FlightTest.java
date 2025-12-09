@@ -65,6 +65,40 @@ class FlightTest {
     }
 
     @Test
+    @DisplayName("Should return true when comparing flight to itself")
+    void testEquals_SameObject() {
+        Flight flight = new Flight("AA101", "New York", LocalDateTime.now(), 50);
+        assertEquals(flight, flight);
+    }
+
+    @Test
+    @DisplayName("Should return false when comparing flight to null")
+    void testEquals_Null() {
+        Flight flight = new Flight("AA101", "New York", LocalDateTime.now(), 50);
+        assertNotEquals(flight, null);
+        assertFalse(flight.equals(null));
+    }
+
+    @Test
+    @DisplayName("Should return false when comparing flight to different class")
+    void testEquals_DifferentClass() {
+        Flight flight = new Flight("AA101", "New York", LocalDateTime.now(), 50);
+        assertNotEquals(flight, "Not a Flight");
+        assertFalse(flight.equals("Not a Flight"));
+    }
+
+    @Test
+    @DisplayName("Should handle equals with null flight number")
+    void testEquals_NullFlightNumber() {
+        Flight flight1 = new Flight(null, "New York", LocalDateTime.now(), 50);
+        Flight flight2 = new Flight(null, "Los Angeles", LocalDateTime.now(), 30);
+        Flight flight3 = new Flight("AA101", "New York", LocalDateTime.now(), 50);
+
+        assertEquals(flight1, flight2); // Both have null flight numbers
+        assertNotEquals(flight1, flight3); // One null, one not
+    }
+
+    @Test
     @DisplayName("Should implement hashCode correctly")
     void testHashCode() {
         LocalDateTime time = LocalDateTime.now();

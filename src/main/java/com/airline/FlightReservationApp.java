@@ -20,15 +20,25 @@ public class FlightReservationApp {
     private Scanner scanner;
 
     public FlightReservationApp() {
-        this.flightService = new FlightService();
-        this.scanner = new Scanner(System.in);
+        this(new FlightService(), new Scanner(System.in));
         initializeSampleFlights();
+    }
+
+    /**
+     * Constructor for testing purposes - allows injection of dependencies.
+     *
+     * @param flightService the flight service to use
+     * @param scanner the scanner to use for input
+     */
+    public FlightReservationApp(FlightService flightService, Scanner scanner) {
+        this.flightService = flightService;
+        this.scanner = scanner;
     }
 
     /**
      * Initializes the system with sample flight data for demonstration purposes.
      */
-    private void initializeSampleFlights() {
+    void initializeSampleFlights() {
         LocalDateTime now = LocalDateTime.now();
         
         flightService.addFlight(new Flight("AA101", "New York", now.plusDays(1).withHour(10).withMinute(0), 50));
