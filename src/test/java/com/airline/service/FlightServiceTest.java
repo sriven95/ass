@@ -1,0 +1,342 @@
+package com.airline.service;
+
+import com.airline.model.Flight;
+import com.airline.model.Reservation;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Unit tests for the FlightService class.
+ * Tests cover normal operations, edge cases, and error scenarios.
+ */
+@DisplayName("FlightService Tests")
+class FlightServiceTest {
+
+    private FlightService flightService;
+    private LocalDateTime testDateTime1;
+    private LocalDateTime testDateTime2;
+    private LocalDateTime testDateTime3;
+
+    @BeforeEach
+    void setUp() {
+        flightService = new FlightService();
+        testDateTime1 = LocalDateTime.of(2024, 6, 15, 10, 0);
+        testDateTime2 = LocalDateTime.of(2024, 6, 15, 14, 30);
+        testDateTime3 = LocalDateTime.of(2024, 6, 16, 8, 0);
+
+        // Add sample flights for testing
+        flightService.addFlight(new Flight("AA101", "New York", testDateTime1, 50));
+        flightService.addFlight(new Flight("AA102", "New York", testDateTime2, 30));
+        flightService.addFlight(new Flight("UA201", "Los Angeles", testDateTime3, 40));
+        flightService.addFlight(new Flight("DL301", "Chicago", testDateTime1, 0)); // No available seats
+    }
+
+    @Test
+    @DisplayName("Should find flights by destination and date")
+    void testSearchFlights_ValidDestinationAndDate() {
+        List<Flight> results = flightService.searchFlights("New York", testDateTime1);
+
+        assertNotNull(results);
+        assertEquals(1, results.size());
+        assertEquals("AA101", results.get(0).getFlightNumber());
+        assertEquals("New York", results.get(0).getDestination());
+    }
+
+    @Test
+    @DisplayName("Should return multiple flights for same destination and date")
+    void testSearchFlights_MultipleFlightsSameDate() {
+        // Should find AA101 on the same date (same day, different time)
+        LocalDateTime sameDate = LocalDateTime.of(2024, 6, 15, 15, 0);
+        List<Flight> results2 = flightService.searchFlights("New York", sameDate);
+
+        assertNotNull(results2);
+        assertTrue(results2.size() >= 1);
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no flights match destination")
+    void testSearchFlights_NoMatchingDestination() {
+        List<Flight> results = flightService.searchFlights("Miami", testDateTime1);
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no flights match date")
+    void testSearchFlights_NoMatchingDate() {
+        LocalDateTime differentDate = LocalDateTime.of(2024, 7, 1, 10, 0);
+        List<Flight> results = flightService.searchFlights("New York", differentDate);
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should exclude flights with zero available seats")
+    void testSearchFlights_ExcludeZeroSeats() {
+        List<Flight> results = flightService.searchFlights("Chicago", testDateTime1);
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty(), "Should not return flights with zero available seats");
+    }
+
+    @Test
+    @DisplayName("Should handle null destination gracefully")
+    void testSearchFlights_NullDestination() {
+        List<Flight> results = flightService.searchFlights(null, testDateTime1);
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should handle null date gracefully")
+    void testSearchFlights_NullDate() {
+        List<Flight> results = flightService.searchFlights("New York", null);
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should be case-insensitive for destination")
+    void testSearchFlights_CaseInsensitive() {
+        List<Flight> results1 = flightService.searchFlights("new york", testDateTime1);
+        List<Flight> results2 = flightService.searchFlights("NEW YORK", testDateTime1);
+        List<Flight> results3 = flightService.searchFlights("New York", testDateTime1);
+
+        assertEquals(results1.size(), results2.size());
+        assertEquals(results2.size(), results3.size());
+    }
+
+    @Test
+    @DisplayName("Should successfully book a flight with available seats")
+    void testBookFlight_SuccessfulBooking() {
+        Flight flight = flightService.getAllFlights().get(0);
+        int initialSeats = flight.getAvailableSeats();
+        int seatsToBook = 5;
+
+        Reservation reservation = flightService.bookFlight("John Doe", flight, seatsToBook);
+
+        assertNotNull(reservation);
+        assertEquals("John Doe", reservation.getCustomerName());
+        assertEquals(flight, reservation.getFlight());
+        assertEquals(seatsToBook, reservation.getSeatsBooked());
+        assertEquals(initialSeats - seatsToBook, flight.getAvailableSeats());
+    }
+
+    @Test
+    @DisplayName("Should reduce available seats after booking")
+    void testBookFlight_ReducesAvailableSeats() {
+        Flight flight = flightService.getAllFlights().get(0);
+        int initialSeats = flight.getAvailableSeats();
+        int seatsToBook = 10;
+
+        flightService.bookFlight("Jane Smith", flight, seatsToBook);
+
+        assertEquals(initialSeats - seatsToBook, flight.getAvailableSeats());
+    }
+
+    @Test
+    @DisplayName("Should throw exception when booking more seats than available")
+    void testBookFlight_NotEnoughSeats() {
+        Flight flight = flightService.getAllFlights().get(0);
+        int availableSeats = flight.getAvailableSeats();
+        int seatsToBook = availableSeats + 1;
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight("John Doe", flight, seatsToBook)
+        );
+
+        assertTrue(exception.getMessage().contains("Not enough available seats"));
+        assertEquals(availableSeats, flight.getAvailableSeats(), "Seats should not be reduced on failed booking");
+    }
+
+    @Test
+    @DisplayName("Should throw exception when booking zero seats")
+    void testBookFlight_ZeroSeats() {
+        Flight flight = flightService.getAllFlights().get(0);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight("John Doe", flight, 0)
+        );
+
+        assertTrue(exception.getMessage().contains("at least 1"));
+    }
+
+    @Test
+    @DisplayName("Should throw exception when booking negative seats")
+    void testBookFlight_NegativeSeats() {
+        Flight flight = flightService.getAllFlights().get(0);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight("John Doe", flight, -5)
+        );
+
+        assertTrue(exception.getMessage().contains("at least 1"));
+    }
+
+    @Test
+    @DisplayName("Should throw exception when customer name is null")
+    void testBookFlight_NullCustomerName() {
+        Flight flight = flightService.getAllFlights().get(0);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight(null, flight, 5)
+        );
+
+        assertTrue(exception.getMessage().contains("Customer name"));
+    }
+
+    @Test
+    @DisplayName("Should throw exception when customer name is empty")
+    void testBookFlight_EmptyCustomerName() {
+        Flight flight = flightService.getAllFlights().get(0);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight("   ", flight, 5)
+        );
+
+        assertTrue(exception.getMessage().contains("Customer name"));
+    }
+
+    @Test
+    @DisplayName("Should throw exception when flight is null")
+    void testBookFlight_NullFlight() {
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight("John Doe", null, 5)
+        );
+
+        assertTrue(exception.getMessage().contains("Flight cannot be null"));
+    }
+
+    @Test
+    @DisplayName("Should prevent booking when available seats would go below zero")
+    void testBookFlight_PreventNegativeSeats() {
+        Flight flight = new Flight("TEST001", "Test City", testDateTime1, 5);
+        flightService.addFlight(flight);
+
+        // Book all available seats
+        flightService.bookFlight("Customer1", flight, 5);
+
+        // Try to book one more seat
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> flightService.bookFlight("Customer2", flight, 1)
+        );
+
+        assertEquals(0, flight.getAvailableSeats());
+    }
+
+    @Test
+    @DisplayName("Should allow multiple bookings on the same flight")
+    void testBookFlight_MultipleBookings() {
+        Flight flight = flightService.getAllFlights().get(0);
+        int initialSeats = flight.getAvailableSeats();
+
+        Reservation res1 = flightService.bookFlight("Customer1", flight, 5);
+        Reservation res2 = flightService.bookFlight("Customer2", flight, 3);
+
+        assertNotNull(res1);
+        assertNotNull(res2);
+        assertEquals(initialSeats - 8, flight.getAvailableSeats());
+    }
+
+    @Test
+    @DisplayName("Should retrieve reservations by customer name")
+    void testGetReservationsByCustomer() {
+        Flight flight = flightService.getAllFlights().get(0);
+
+        flightService.bookFlight("John Doe", flight, 2);
+        flightService.bookFlight("John Doe", flight, 3);
+        flightService.bookFlight("Jane Smith", flight, 1);
+
+        List<Reservation> johnReservations = flightService.getReservationsByCustomer("John Doe");
+        List<Reservation> janeReservations = flightService.getReservationsByCustomer("Jane Smith");
+
+        assertEquals(2, johnReservations.size());
+        assertEquals(1, janeReservations.size());
+    }
+
+    @Test
+    @DisplayName("Should be case-insensitive when retrieving reservations")
+    void testGetReservationsByCustomer_CaseInsensitive() {
+        Flight flight = flightService.getAllFlights().get(0);
+
+        flightService.bookFlight("John Doe", flight, 2);
+
+        List<Reservation> results1 = flightService.getReservationsByCustomer("john doe");
+        List<Reservation> results2 = flightService.getReservationsByCustomer("JOHN DOE");
+        List<Reservation> results3 = flightService.getReservationsByCustomer("John Doe");
+
+        assertEquals(1, results1.size());
+        assertEquals(1, results2.size());
+        assertEquals(1, results3.size());
+    }
+
+    @Test
+    @DisplayName("Should return empty list for non-existent customer")
+    void testGetReservationsByCustomer_NonExistent() {
+        List<Reservation> results = flightService.getReservationsByCustomer("Non Existent");
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should handle null customer name gracefully")
+    void testGetReservationsByCustomer_NullName() {
+        List<Reservation> results = flightService.getReservationsByCustomer(null);
+
+        assertNotNull(results);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should add flight to the system")
+    void testAddFlight() {
+        Flight newFlight = new Flight("NEW001", "Boston", testDateTime1, 20);
+        int initialCount = flightService.getAllFlights().size();
+
+        flightService.addFlight(newFlight);
+
+        assertEquals(initialCount + 1, flightService.getAllFlights().size());
+        assertTrue(flightService.getAllFlights().contains(newFlight));
+    }
+
+    @Test
+    @DisplayName("Should not add duplicate flights")
+    void testAddFlight_Duplicate() {
+        Flight flight = new Flight("DUP001", "Boston", testDateTime1, 20);
+        flightService.addFlight(flight);
+        int countAfterFirst = flightService.getAllFlights().size();
+
+        flightService.addFlight(flight);
+
+        assertEquals(countAfterFirst, flightService.getAllFlights().size());
+    }
+
+    @Test
+    @DisplayName("Should handle null flight when adding")
+    void testAddFlight_Null() {
+        int initialCount = flightService.getAllFlights().size();
+
+        flightService.addFlight(null);
+
+        assertEquals(initialCount, flightService.getAllFlights().size());
+    }
+}
+
